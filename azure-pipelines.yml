@@ -1,0 +1,58 @@
+# Azure DevOps pipeline (Microsoft-hosted agent).
+# trigger: none, because the infrastructure repository (cdktn_multicloud_webinfra) sets the CI trigger on this pipeline.
+trigger: none
+pr: none
+
+# Pipeline variable required: STORAGE_ACCOUNT (storage account name, set on the pipeline).
+# Service connection required: frontend-deploy (created by the infrastructure repository).
+pool:
+  vmImage: ubuntu-24.04
+
+steps:
+  - script: |
+      set -eu
+      : "${STORAGE_ACCOUNT:?ERROR: pipeline variable STORAGE_ACCOUNT is not set}"
+      : "${BUILD_SOURCEVERSION:?ERROR: Build.SourceVersion is empty}"
+    displayName: Check variables
+
+  - task: NodeTool@0
+    displayName: Install Node.js 22.24.0 (see .nvmrc)
+    inputs:
+      versionSpec: '22.24.0'
+
+  - script: |
+      set -eu
+      NODE_VER=`node --version`
+      if [ "$NODE_VER" != "v22.24.0" ]; then
+        echo "ERROR: node is $NODE_VER, expected v22.24.0 (see .nvmrc)" >&2
+        exit 1
+      fi
+      npm ci
+    displayName: npm ci
+
+  - script: npm test
+    displayName: npm test
+
+  - script: npm run build
+    displayName: npm run build
+    env:
+      COMMIT_SHA: $(Build.SourceVersion)
+
+  - task: AzureCLI@2
+    displayName: Upload dist to the $web container
+    inputs:
+      azureSubscription: 'frontend-deploy'
+      scriptType: bash
+      scriptLocation: inlineScript
+      workingDirectory: $(System.DefaultWorkingDirectory)
+      inlineScript: |
+        set -eu
+        : "${STORAGE_ACCOUNT:?ERROR: pipeline variable STORAGE_ACCOUNT is not set}"
+        export AZCOPY_AUTO_LOGIN_TYPE=AZCLI
+        if ! command -v azcopy >/dev/null 2>&1; then
+          echo "ERROR: azcopy is not installed on this agent" >&2
+          exit 1
+        fi
+        # '$web' is a literal container name (static website container), so it stays in single quotes.
+        DEST="https://${STORAGE_ACCOUNT}.blob.core.windows.net/"'$web'
+        azcopy sync 'dist' "$DEST" --recursive=true --delete-destination=true

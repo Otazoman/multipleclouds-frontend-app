@@ -1,0 +1,64 @@
+# Google Cloud Build pipeline (Google Cloud).
+# Trigger substitution required: _GCS_BUCKET (the bucket name is set on the trigger, not here).
+# COMMIT_SHA is a Cloud Build built-in; it is empty for builds not started from a repository.
+#
+# Shell variables inside args must be written as $$NAME (Cloud Build treats a bare $NAME
+# as a substitution), so the scripts below use $$ for every shell variable.
+#
+# The build runs as a user-specified service account, so logs go to Cloud Logging only.
+# This file does not use a private pool.
+
+steps:
+  - id: check-variables
+    name: node:22.24.0
+    entrypoint: bash
+    env:
+      - GCS_BUCKET=$_GCS_BUCKET
+      - COMMIT_SHA=$COMMIT_SHA
+    args:
+      - -c
+      - |
+        set -eu
+        if [ -z "$$GCS_BUCKET" ]; then
+          echo "ERROR: substitution _GCS_BUCKET is empty; set it on the trigger" >&2
+          exit 1
+        fi
+        if [ -z "$$COMMIT_SHA" ]; then
+          echo "ERROR: COMMIT_SHA is empty; it is only set for builds started from a repository" >&2
+          exit 1
+        fi
+        if [ "$$(node --version)" != "v22.24.0" ]; then
+          echo "ERROR: node is $$(node --version), expected v22.24.0 (see .nvmrc)" >&2
+          exit 1
+        fi
+
+  - id: ci
+    name: node:22.24.0
+    entrypoint: npm
+    args: ['ci']
+
+  - id: test
+    name: node:22.24.0
+    entrypoint: npm
+    args: ['test']
+
+  - id: build
+    name: node:22.24.0
+    entrypoint: npm
+    args: ['run', 'build']
+    env:
+      - COMMIT_SHA=$COMMIT_SHA
+
+  - id: upload
+    name: gcr.io/google.com/cloudsdktool/google-cloud-cli:stable
+    entrypoint: gcloud
+    args:
+      - storage
+      - rsync
+      - dist
+      - gs://$_GCS_BUCKET
+      - --recursive
+      - --delete-unmatched-destination-objects
+
+options:
+  logging: CLOUD_LOGGING_ONLY

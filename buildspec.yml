@@ -1,0 +1,45 @@
+version: 0.2
+
+# CodeBuild pipeline (AWS).
+# Project environment variables required: S3_BUCKET, CLOUDFRONT_DISTRIBUTION_ID.
+# CODEBUILD_RESOLVED_SOURCE_VERSION is set by CodeBuild to the commit being built.
+#
+# Exact Node.js version: runtime-versions only pins the major version (22), so the
+# exact version from .nvmrc is installed with `n`. This relies on `n` being available
+# on CodeBuild standard images (it is preinstalled there) and on `n` installing into
+# /usr/local, which is first on PATH. Every phase re-checks the version, so a mismatch
+# stops the build before anything is uploaded.
+#
+# The upload is in the build phase, not post_build: CodeBuild runs post_build even
+# after a failed build, and a failed build must never reach S3 or CloudFront.
+
+phases:
+  install:
+    runtime-versions:
+      nodejs: 22
+    commands:
+      - |
+        set -eu
+        : "${S3_BUCKET:?ERROR: S3_BUCKET is not set on the CodeBuild project}"
+        : "${CLOUDFRONT_DISTRIBUTION_ID:?ERROR: CLOUDFRONT_DISTRIBUTION_ID is not set on the CodeBuild project}"
+        : "${CODEBUILD_RESOLVED_SOURCE_VERSION:?ERROR: CODEBUILD_RESOLVED_SOURCE_VERSION is empty}"
+        PINNED="$(tr -d '[:space:]' < .nvmrc)"
+        n "$PINNED"
+        if [ "$(node --version)" != "v$PINNED" ]; then
+          echo "ERROR: node is $(node --version), expected v$PINNED from .nvmrc" >&2
+          exit 1
+        fi
+      - npm ci
+  build:
+    commands:
+      - |
+        set -eu
+        PINNED="$(tr -d '[:space:]' < .nvmrc)"
+        if [ "$(node --version)" != "v$PINNED" ]; then
+          echo "ERROR: node is $(node --version), expected v$PINNED from .nvmrc" >&2
+          exit 1
+        fi
+      - npm test
+      - COMMIT_SHA="$CODEBUILD_RESOLVED_SOURCE_VERSION" npm run build
+      - aws s3 sync dist/ "s3://$S3_BUCKET/" --delete
+      - aws cloudfront create-invalidation --distribution-id "$CLOUDFRONT_DISTRIBUTION_ID" --paths "/*"
