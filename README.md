@@ -18,7 +18,7 @@ COMMIT_SHA=$(git rev-parse HEAD) npm run build
 
 `COMMIT_SHA` を指定しない場合は `git rev-parse HEAD` の結果を使います。どちらも得られない場合はエラーで止まります。
 
-ビルド結果は `dist/` に出力されます（`dist/index.html`、`dist/site.css`、`dist/app.js`、`dist/version.json`）。`version.json` の中身は `{"commit": "...", "node": "v22.24.0"}` です。
+ビルド結果は `dist/` に出力されます（`dist/index.html`、`dist/style.css`、`dist/app.js`、`dist/version.json`）。`version.json` の中身は `{"commit": "...", "node": "v22.24.0"}` です。
 
 ## ブランチと環境
 
@@ -49,7 +49,7 @@ Node.js のバージョンは 3 つのパイプラインとも `.nvmrc` の `22.
 
 ## ファイル構成
 
-- `src/` : 画面（`index.html`、`site.css`、`app.js`）。`app.js` の `__COMMIT_SHA__` と `__NODE_VERSION__` がビルド時に置き換えられます。
+- `src/` : 画面（`index.html`、`style.css`、`app.js`）。`app.js` の `__COMMIT_SHA__` と `__NODE_VERSION__` がビルド時に置き換えられます。
 - `scripts/build.mjs` : ビルドスクリプト（`dist/` の作成、プレースホルダ置換、`version.json` の出力）
 - `test/build.test.mjs` : `node:test` によるテスト
 - `buildspec.yml`、`cloudbuild.yaml`、`azure-pipelines.yml` : 各クラウドのパイプライン定義
