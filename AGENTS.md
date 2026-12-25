@@ -11,9 +11,10 @@ and deployment pipelines of three clouds: AWS (CodeBuild), Google Cloud
 
 - The site shows the commit it was built from and the Node.js version. Those
   values come from `version.json`, which the build writes next to the page.
-- The book management screens are planned (`docs/architecture.md`). They do
-  not exist yet. The book API is documented in the backend repository
-  (`docs/books-app.md` of https://github.com/Otazoman/multipleclouds-api-app).
+- The site has the book management screens (login, book list, create and edit,
+  lending; `docs/screens.md`). They call the book API, which is documented in
+  the backend repository (`docs/books-app.md` of
+  https://github.com/Otazoman/multipleclouds-api-app). Do not repeat the API here.
 - Infrastructure (buckets, CDN, storage accounts, pipelines' triggers and
   variables, the delivery headers) is defined in the separate repository
   `cdktn_multicloud_webinfra`. Do not assume infrastructure details; read that
@@ -106,13 +107,18 @@ The site is served as static files. These rules keep it safe to serve.
 | --- | --- |
 | `index.html` | The page shell (Vite entry): the mount point and the `<noscript>` text |
 | `src/main.tsx` | React entry: mounts `App` and imports the CSS |
-| `src/App.tsx` | The page: shows the build information and the error message |
+| `src/App.tsx` | The app shell: session start, hash routing, notices, the screen shown, the footer |
+| `src/app-context.ts` | Values shared by the screens (user, book memory, list cache, navigation, session end) |
+| `src/screens/` | One component file per screen: login, book list, book form |
+| `src/components/` | Footer, confirmation dialog, in-app link |
+| `src/api/` | `fetch` client, checks of the answers' shape, auth and book calls |
+| `src/lib/` | Dates, search (ilike escaping), validation, book memory, routes, idempotency keys, list cache |
 | `src/build-info.ts` | Reads and validates `version.json` at run time |
 | `src/site.css` | The page styles (light and dark colors) |
 | `plugins/version-json.ts` | Vite plugin: writes `version.json` at build time (commit from `COMMIT_SHA` or `git rev-parse HEAD`); serves it in `vite dev` |
 | `vite.config.ts` | Vite settings: dev server (port 5173, `/api` proxy), build (CSP rules), Vitest |
 | `tsconfig.json` | TypeScript settings (strict) for `src/`, `__tests__/`, `plugins/` and `vite.config.ts` |
-| `__tests__/` | Vitest tests: build output (including the CSP rules), `version.json`, the page |
+| `__tests__/` | Vitest tests: build output (including the CSP rules), `version.json`, the app and the screens (against a fake API in `__tests__/support/`) |
 | `docs/` | Human documentation (English + Japanese) |
 | `docs/ai/` | AI rules pointer (`PROJECT_RULES.md`) |
 | `buildspec.yml`, `cloudbuild.yaml`, `azure-pipelines.yml` | The three pipelines |
@@ -123,12 +129,12 @@ The site is served as static files. These rules keep it safe to serve.
 - TypeScript `strict`; keep `npm run typecheck` clean. No `any` unless it is
   documented in a comment.
 - React function components. No class components.
-- Keep the page small: one component tree, no state library, no router.
-  Screens (when added) switch with the URL hash (`#/books`), as planned in
+- Keep the app small: no state library, no router library. Screens switch with
+  the URL hash (`#/books`, `#/books/new`, `#/books/<id>`), as described in
   `docs/architecture.md`.
 - Call the API with `fetch`. Do not add a GraphQL client.
 - Validate every value that comes from outside the bundle (the response of
-  `version.json`, later the API responses) before showing it.
+  `version.json`, the API responses in `src/api/shapes.ts`) before showing it.
 - Show text as text: React escapes it. Do not build HTML strings.
 - Follow the existing style: arrow functions for module-level helpers, short
   English comments that explain why, not what.

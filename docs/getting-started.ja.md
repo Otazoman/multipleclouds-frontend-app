@@ -9,7 +9,7 @@
 - Node.js 22.24.0（`.nvmrc` のバージョン）。nvm を使うなら、このフォルダで `nvm install` を実行します。
 - npm（Node.js に含まれています）。
 - git。`COMMIT_SHA` を指定せずにビルドするときに使います（ビルドは `git rev-parse HEAD` を読みます）。
-- ローカルのバックエンド（3 節）を使うときは、Docker とバックエンドのリポジトリ（`multipleclouds-api-app`）。
+- ローカルのバックエンド（4 節）を使うときは、Docker とバックエンドのリポジトリ（`multipleclouds-api-app`）。Node.js 24（利用者を作るとき）。
 
 ## 2. インストールと確認
 
@@ -32,7 +32,7 @@ npm run dev
 ```
 
 - http://localhost:5173 を開きます。ポートは固定です。使用中なら、サーバーは起動しません。
-- 開発サーバーも `version.json` を返すので、画面には作業中のコードのコミット（`COMMIT_SHA` または `git rev-parse HEAD`）が表示されます。
+- 開発サーバーも `version.json` を返すので、フッターには作業中のコードのコミット（`COMMIT_SHA` または `git rev-parse HEAD`）が表示されます。
 - `/api` は、パスを変えずに `http://localhost:8081` へ転送します。これはバックエンドの `compose.yaml` にある AWS の API です。別の API へ転送するには、次のようにします。
 
   ```sh
@@ -40,29 +40,59 @@ npm run dev
   ```
 
   `API_PROXY_TARGET` は `vite.config.ts` でだけ読みます。
-- 画面はまだ `/api` を呼びません。転送は、これから作る書籍の画面のために用意しています。
 
-## 4. ログインのあるローカルのバックエンド
+## 4. ローカルのバックエンドと最初のログイン
 
-書籍の画面は API を通してログインします。ローカルでそれを動かすには、セッションの鍵と許可する Origin を設定してバックエンドを起動します。バックエンドのコード（`src/config.ts`、`src/server.ts`、`src/auth/session.ts`）と README で確かめた内容は次のとおりです。
+画面は API を通してログインします。ローカルでは、バックエンドを Docker で 3 つのノードとして動かします。以下の手順は、バックエンドの `compose.yaml` と README のコマンドで確かめています。
 
 - `SESSION_SECRET`（32 バイト以上）を設定するとログインが有効になります。未設定では、API はセッションを確かめません。バックエンドの `compose.yaml` は、これを `LOCAL_SESSION_SECRET` から受け取ります。
-- `ALLOWED_ORIGIN` は、このサイトの Origin `http://localhost:5173` と完全に一致させます。API は、別の `Origin` を持つ `POST` をすべて `403` で断ります。Vite の転送は `Origin` ヘッダーを変えません（`changeOrigin` は使っていません）。そのため、ブラウザの Origin はそのまま API に届きます。compose ファイルは、これを `LOCAL_ALLOWED_ORIGIN` から受け取ります。
-- セッションの Cookie は `__Host-session` で、`Secure` が付きます。ブラウザは `http://localhost` の `Secure` Cookie を受け付けます。そのため、`localhost` を使ってください（`127.0.0.1` や別のホスト名では届きません）。すべてのブラウザで受け付けるかは、まだ確かめていません。書籍の画面を作るときに確かめます。
-- API は `/api` の接頭辞を自分で取り除きます。転送で接頭辞を消してはいけません。この転送は、パスを変えないので合っています。
+- `ALLOWED_ORIGIN` は、このサイトの Origin `http://localhost:5173` と完全に一致させます。API は、別の `Origin` を持つ `POST` をすべて `403` で断ります。compose ファイルは、これを `LOCAL_ALLOWED_ORIGIN` から受け取ります。Vite の転送は `Origin` ヘッダーを変えません。
+- セッションの Cookie は `__Host-session` で、`Secure` が付きます。`127.0.0.1` ではなく `localhost` を使ってください。ブラウザは `http://localhost` で `Secure` の Cookie を受け付けます。（Chromium で確かめました。Cookie は `http://localhost` で届きます。）
 
-手順（バックエンドのリポジトリで、README の「ローカルテスト（3 ノード）」の節に従います）:
+### 4.1 バックエンドを起動する
+
+バックエンドのリポジトリ（`multipleclouds-api-app`）で、Docker を使って実行します。
 
 ```sh
-# multicloud_api_apps で、ログインとこのサイトの Origin を指定してノードを起動する
-LOCAL_SESSION_SECRET=$(openssl rand -hex 32) LOCAL_ALLOWED_ORIGIN=http://localhost:5173 docker compose up -d
-
-# 利用者を作る（完全なコマンドはバックエンドの README にあります）
+LOCAL_SESSION_SECRET=$(openssl rand -hex 32) LOCAL_ALLOWED_ORIGIN=http://localhost:5173 docker compose up -d --build
 ```
 
-そのあと、このリポジトリで `npm run dev` を実行し、http://localhost:5173 を開きます。
+データベースを用意します。順序は、バックエンドの README（「ローカルテスト（3 ノード）」）に従います。
+
+```sh
+docker compose run --rm tools scripts/database-create.sh
+docker compose run --rm tools scripts/migrate.sh
+docker compose run --rm tools scripts/api-role-setup.sh
+docker compose run --rm tools scripts/replication-setup.sh
+docker compose run --rm tools scripts/switchover.sh aws
+docker compose run --rm tools scripts/replication-status.sh
+```
+
+AWS の API が応答するか確かめます。`curl localhost:8081/readyz` が `"status":"ok"` を返します。
+
+### 4.2 利用者を作る
+
+利用者を作るには、バックエンドのパッケージが一度必要です（バックエンドのリポジトリで `npm ci` を実行します。Node.js は 24 が必要です）。パスワードは標準入力から読み、画面には表示しません。12 文字以上の使い捨てのパスワードを使ってください。
+
+```sh
+npm ci
+printf '%s\n' 'local-example-password' | npm run -s hash-password | docker compose run --rm -T tools scripts/user-set.sh add user@example.com "Example User"
+```
+
+### 4.3 サイトを起動してログインする
+
+このリポジトリで、次を実行します。
+
+```sh
+npm ci
+npm run dev
+```
+
+http://localhost:5173 を開きます。`user@example.com` と、決めたパスワードでログインします。本の一覧が開きます。画面は [screens.ja.md](screens.ja.md) に書いています。
 
 API とログインは、バックエンドの `docs/books-app.md` に書かれています。この文書では繰り返しません。
+
+バックエンドを止めるには、そのリポジトリで `docker compose down` を実行します。データベースも消すなら `-v` を付けます。
 
 ## 5. 変更の確認
 

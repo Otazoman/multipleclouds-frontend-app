@@ -2,15 +2,11 @@
 
 [日本語](README.ja.md)
 
-A small static sample site, built with React, Vite and TypeScript (strict). It
-checks that the same site builds in the pipelines of three clouds and can be
-deployed to each of them. It will later be replaced by the real application
-(a book management app).
-
-**The book screens do not exist yet.** The page only shows the commit it was
-built from (short and full) and the Node.js version. For the book API, see
-[docs/books-app.md](https://github.com/Otazoman/multipleclouds-api-app/blob/dev/docs/books-app.md)
-in the backend repository.
+A static sample site, built with React, Vite and TypeScript (strict). It checks
+that the same site builds in the pipelines of three clouds and can be deployed
+to each of them. The site is a small book management app: a login, a list of
+books, and screens to create and edit books, with lending. The API is in the
+backend repository, [docs/books-app.md](https://github.com/Otazoman/multipleclouds-api-app/blob/dev/docs/books-app.md).
 
 The same commit gives the same output whichever cloud builds it: the build
 has no build time, cloud name or other environment value. The commit is
@@ -22,7 +18,8 @@ Infrastructure is managed in the separate repository **cdktn_multicloud_webinfra
 
 | File | Contents |
 |---|---|
-| [docs/getting-started.md](docs/getting-started.md) | Prerequisites, local development (Vite and the backend's compose), tests |
+| [docs/getting-started.md](docs/getting-started.md) | Prerequisites, local development (Vite and the backend's compose), a first login, tests |
+| [docs/screens.md](docs/screens.md) | The screens: login, book list, create and edit, messages, footer |
 | [docs/architecture.md](docs/architecture.md) | Structure, build output, security rules, relation to the API |
 | [docs/operations.md](docs/operations.md) | Branches and environments, pipelines and variables, vulnerability check, rollback |
 | [AGENTS.md](AGENTS.md) | Rules for AI-assisted work (the source of truth) |
@@ -77,10 +74,10 @@ All three pipelines pin Node.js to `22.24.0` from `.nvmrc`.
 
 ## Files
 
-- `index.html`, `src/`: the page (`src/main.tsx`, `src/App.tsx`, `src/build-info.ts`, `src/site.css`)
+- `index.html`, `src/`: the app. `src/App.tsx` (session, hash routing, footer host), `src/screens/` (one file per screen), `src/components/` (footer, dialog, link), `src/api/` (the `fetch` client, the answer checks, auth and book calls), `src/lib/` (dates, search, validation, memory of books, route, idempotency keys), `src/build-info.ts` (`version.json`), `src/site.css`
 - `plugins/version-json.ts`: the Vite plugin that writes `dist/version.json`
 - `vite.config.ts`, `tsconfig.json`: Vite and TypeScript settings
-- `__tests__/`: Vitest tests (build output, `version.json`, the page)
+- `__tests__/`: Vitest tests (build output, `version.json`, the app, the screens against a fake API in `__tests__/support/`)
 - `buildspec.yml`, `cloudbuild.yaml`, `azure-pipelines.yml`: the pipelines of the three clouds
 - `AGENTS.md`, `CLAUDE.md`, `docs/`: development rules and documentation
 - `package.json`, `package-lock.json`, `.nvmrc`: dependencies (exact versions) and the Node.js version

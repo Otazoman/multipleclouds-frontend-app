@@ -12,7 +12,7 @@ the local backend. For the pipelines and the clouds, see
 - npm (included with Node.js).
 - git, if you build without `COMMIT_SHA` (the build then reads `git rev-parse HEAD`).
 - For the local backend (section 4): Docker and the backend repository
-  (`multipleclouds-api-app`).
+  (`multipleclouds-api-app`), and Node.js 24 for creating a user (the backend's `engines` field).
 
 ## 2. Install and check
 
@@ -37,7 +37,7 @@ npm run dev
 ```
 
 - Open http://localhost:5173 (the port is fixed; the server stops if it is in use).
-- `version.json` is served by the dev server too, so the page shows the
+- `version.json` is served by the dev server too, so the footer shows the
   commit of the working copy (`COMMIT_SHA` or `git rev-parse HEAD`).
 - `/api` is forwarded to `http://localhost:8081` without changing the path. That
   is the AWS API of the backend's `compose.yaml`. To forward to another API:
@@ -47,44 +47,74 @@ npm run dev
   ```
 
   `API_PROXY_TARGET` is read only in `vite.config.ts`.
-- The page does not call `/api` yet, so the proxy is set up for the book
-  screens, which come later.
 
-## 4. Local backend with login
+## 4. Local backend and a first login
 
-The book screens will log in through the API. Locally, that needs the backend
-running with a session key and an allowed Origin. Checked against the backend's
-code (`src/config.ts`, `src/server.ts`, `src/auth/session.ts`) and its README:
+The screens log in through the API. Locally, the backend runs in Docker with
+three nodes. The steps below were checked with the backend's `compose.yaml`
+and the commands of its README.
 
 - `SESSION_SECRET` (at least 32 bytes) turns on login. Without it the API does
   not check sessions. The backend's `compose.yaml` passes it on as
   `LOCAL_SESSION_SECRET`.
 - `ALLOWED_ORIGIN` must be exactly the origin of this site, `http://localhost:5173`.
-  The API answers `403` to every `POST` with another `Origin`. The Vite proxy
-  does not change the `Origin` header (`changeOrigin` is off), so the browser's
-  origin reaches the API unchanged. The compose file passes it on as
-  `LOCAL_ALLOWED_ORIGIN`.
-- The session cookie is `__Host-session` with `Secure`. Browsers accept
-  `Secure` cookies on `http://localhost`, so use `localhost` and not
-  `127.0.0.1` or another host name. Whether every browser accepts this is not
-  checked yet; it will be checked with the book screens.
-- The API serves the `/api` prefix itself, so the proxy must not remove it.
-  The backend strips `/api` from the path, which matches this proxy.
+  The API answers `403` to every `POST` with another `Origin`. The compose file
+  passes it on as `LOCAL_ALLOWED_ORIGIN`. The Vite proxy does not change the
+  `Origin` header.
+- The session cookie is `__Host-session` with `Secure`. Use `localhost`, not
+  `127.0.0.1`: the browser accepts the `Secure` cookie on `http://localhost`.
+  (Checked with Chromium: the cookie arrives over `http://localhost`.)
 
-Steps (in the backend repository, follow its README section on local testing
-with three nodes):
+### 4.1 Start the backend
+
+In the backend repository (`multipleclouds-api-app`), with Docker:
 
 ```sh
-# In multicloud_api_apps: start the nodes with login and this site's origin
-LOCAL_SESSION_SECRET=$(openssl rand -hex 32) LOCAL_ALLOWED_ORIGIN=http://localhost:5173 docker compose up -d
-
-# Create a user (the backend README shows the full command)
+LOCAL_SESSION_SECRET=$(openssl rand -hex 32) LOCAL_ALLOWED_ORIGIN=http://localhost:5173 docker compose up -d --build
 ```
 
-Then, in this repository, run `npm run dev` and open http://localhost:5173.
+Set up the databases, in the order of the backend README ("Local testing (three nodes)"):
+
+```sh
+docker compose run --rm tools scripts/database-create.sh
+docker compose run --rm tools scripts/migrate.sh
+docker compose run --rm tools scripts/api-role-setup.sh
+docker compose run --rm tools scripts/replication-setup.sh
+docker compose run --rm tools scripts/switchover.sh aws
+docker compose run --rm tools scripts/replication-status.sh
+```
+
+Check that the AWS API answers: `curl localhost:8081/readyz` returns `"status":"ok"`.
+
+### 4.2 Create a user
+
+Creating a user needs the packages of the backend once (`npm ci` in the backend
+repository, with Node.js 24 as its `engines` field asks). The password is read
+from standard input and is not shown. Use a throwaway password of at least 12
+characters:
+
+```sh
+npm ci
+printf '%s\n' 'local-example-password' | npm run -s hash-password | docker compose run --rm -T tools scripts/user-set.sh add user@example.com "Example User"
+```
+
+### 4.3 Start the site and log in
+
+In this repository:
+
+```sh
+npm ci
+npm run dev
+```
+
+Open http://localhost:5173. Log in with `user@example.com` and the password you
+chose. The book list opens. The screens are described in [screens.md](screens.md).
 
 The backend's `docs/books-app.md` describes the login and the API. This
 repository does not repeat it.
+
+To stop the backend, run `docker compose down` in its repository. Add `-v` to
+delete its databases too.
 
 ## 5. Test changes
 
