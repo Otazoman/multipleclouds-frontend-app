@@ -45,7 +45,7 @@ function snapshot(dir) {
 test('build creates the site and version.json for the given commit', () => {
   const result = runBuild(ROOT, SHA);
   assert.equal(result.status, 0, result.stderr);
-  for (const file of ['index.html', 'style.css', 'app.js', 'version.json']) {
+  for (const file of ['index.html', 'site.css', 'app.js', 'version.json']) {
     assert.ok(existsSync(join(DIST, file)), `missing dist/${file}`);
   }
   const version = JSON.parse(readFileSync(join(DIST, 'version.json'), 'utf8'));
