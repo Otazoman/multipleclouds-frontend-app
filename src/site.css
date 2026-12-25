@@ -36,6 +36,12 @@ body {
   line-height: 1.6;
 }
 
+#root {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
 .card {
   width: 100%;
   max-width: 640px;
@@ -71,6 +77,11 @@ h1 {
 .build-info dd {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+.error {
+  margin: 0 0 20px;
+  font-weight: bold;
 }
 
 code {

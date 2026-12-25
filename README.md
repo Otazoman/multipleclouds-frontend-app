@@ -1,56 +1,86 @@
 # multipleclouds-frontend-app
 
-複数クラウドのパイプラインで同じ静的サイトがビルドでき、それぞれのクラウドへ配置できるかを確認するための最小サンプルです。フレームワークと npm 依存パッケージは使っていません。将来的には実際のアプリ（書籍管理）に置き換えます。
+[日本語](README.ja.md)
 
-画面にはビルドしたコミット（短縮・完全）と Node.js のバージョンを表示します。同じコミットからは、どのクラウドでビルドしても同じ出力になるように作っています（ビルド時刻やクラウド名などの環境依存の値は入れていません）。
+A small static sample site, built with React, Vite and TypeScript (strict). It
+checks that the same site builds in the pipelines of three clouds and can be
+deployed to each of them. It will later be replaced by the real application
+(a book management app).
 
-インフラは別リポジトリ **cdktn_multicloud_webinfra** で管理しています。
+**The book screens do not exist yet.** The page only shows the commit it was
+built from (short and full) and the Node.js version. For the book API, see
+[docs/books-app.md](https://github.com/Otazoman/multipleclouds-api-app/blob/dev/docs/books-app.md)
+in the backend repository.
 
-## ローカルでのビルド
+The same commit gives the same output whichever cloud builds it: the build
+has no build time, cloud name or other environment value. The commit is
+written to `dist/version.json`, which the page reads at run time.
 
-Node.js 22 （`.nvmrc` の `22.24.0`）が必要です。
+Infrastructure is managed in the separate repository **cdktn_multicloud_webinfra**.
+
+## Documentation
+
+| File | Contents |
+|---|---|
+| [docs/getting-started.md](docs/getting-started.md) | Prerequisites, local development (Vite and the backend's compose), tests |
+| [docs/architecture.md](docs/architecture.md) | Structure, build output, security rules, relation to the API |
+| [docs/operations.md](docs/operations.md) | Branches and environments, pipelines and variables, vulnerability check, rollback |
+| [AGENTS.md](AGENTS.md) | Rules for AI-assisted work (the source of truth) |
+
+## Local development and build
+
+Node.js 22 (`22.24.0` in `.nvmrc`) is required.
 
 ```sh
 npm ci
+npm run typecheck
 npm test
 COMMIT_SHA=$(git rev-parse HEAD) npm run build
+npm run dev
 ```
 
-`COMMIT_SHA` を指定しない場合は `git rev-parse HEAD` の結果を使います。どちらも得られない場合はエラーで止まります。
+- `npm run build` type-checks, then builds with Vite into `dist/`.
+- Without `COMMIT_SHA`, the build uses `git rev-parse HEAD`. If neither gives a commit, the build stops with an error.
+- `npm run dev` starts the dev server at http://localhost:5173. It forwards `/api` to a local API of the backend (see [docs/getting-started.md](docs/getting-started.md)).
+- `npm run audit:prod` checks the production dependencies for known vulnerabilities (see [docs/operations.md](docs/operations.md)).
 
-ビルド結果は `dist/` に出力されます（`dist/index.html`、`dist/site.css`、`dist/app.js`、`dist/version.json`）。`version.json` の中身は `{"commit": "...", "node": "v22.24.0"}` です。
+The build writes `dist/index.html`, `dist/assets/` and `dist/version.json`. The
+content of `version.json` is `{"commit": "...", "node": "v22.24.0"}`.
 
-## ブランチと環境
+## Branches and environments
 
-| ブランチ | 対応する環境 | 動作 |
+| Branch | Environment | Behavior |
 |---|---|---|
-| `dev` | dev | dev 環境へデプロイ |
-| `staging` | stg | stg 環境へデプロイ |
-| `prod` | prod | prod 環境へデプロイ |
-| `main` | - | どのパイプラインも起動しない |
+| `dev` | dev | Deploys to the dev environment |
+| `staging` | stg | Deploys to the stg environment |
+| `prod` | prod | Deploys to the prod environment |
+| `main` | - | No pipeline starts |
 
-トリガーの設定は infrastructure リポジトリ（cdktn_multicloud_webinfra）側で行います。Azure DevOps のパイプラインは `trigger: none` のため、CI のトリガーは infrastructure リポジトリが設定します。
+The triggers are set in the infrastructure repository (cdktn_multicloud_webinfra). The Azure DevOps pipeline has `trigger: none`, so the infrastructure repository sets its CI trigger. See [docs/operations.md](docs/operations.md).
 
-## パイプラインファイルと受け取る変数
+## Pipeline files and the variables they read
 
-| ファイル | クラウド | 実行環境 | 受け取る変数 |
+| File | Cloud | Runs on | Variables read |
 |---|---|---|---|
-| `buildspec.yml` | AWS CodeBuild | CodeBuild 標準イメージ | 環境変数 `S3_BUCKET`、`CLOUDFRONT_DISTRIBUTION_ID`（CodeBuild が設定する `CODEBUILD_RESOLVED_SOURCE_VERSION` も使用） |
-| `cloudbuild.yaml` | Google Cloud Build | 公式 node イメージ、google-cloud-cli イメージ | トリガーの置換変数 `_GCS_BUCKET`（組み込みの `COMMIT_SHA` も使用） |
-| `azure-pipelines.yml` | Azure DevOps | Microsoft-hosted agent（ubuntu-24.04） | パイプライン変数 `STORAGE_ACCOUNT`、サービス接続 `frontend-deploy`（`Build.SourceVersion` も使用） |
+| `buildspec.yml` | AWS CodeBuild | CodeBuild standard image | Environment variables `S3_BUCKET`, `CLOUDFRONT_DISTRIBUTION_ID` (and `CODEBUILD_RESOLVED_SOURCE_VERSION`, set by CodeBuild); optional `AUDIT_LEVEL` |
+| `cloudbuild.yaml` | Google Cloud Build | Official node image, google-cloud-cli image | Trigger substitution `_GCS_BUCKET` (and the built-in `COMMIT_SHA`); optional `_AUDIT_LEVEL` |
+| `azure-pipelines.yml` | Azure DevOps | Microsoft-hosted agent (ubuntu-24.04) | Pipeline variable `STORAGE_ACCOUNT`, service connection `frontend-deploy` (and `Build.SourceVersion`); optional `AUDIT_LEVEL` |
 
-各パイプラインは、必要な変数がない場合に分かりやすいエラーメッセージを出して最初の段階で止まります。
+Each pipeline stops at the first step when a required variable is missing, with a clear message.
 
-- AWS: Node.js のバージョンを確認して `npm ci` を実行し、build フェーズでテスト・ビルドのあと `dist/` を `aws s3 sync --delete` で S3 に同期し、CloudFront の `/*` を無効化します。アップロードは build フェーズ内にあるため、テストかビルドが失敗した場合は配置されません。
-- Google Cloud: `gcloud storage rsync dist gs://$_GCS_BUCKET --recursive --delete-unmatched-destination-objects` で配置します。
-- Azure: `azcopy sync` で `https://<STORAGE_ACCOUNT>.blob.core.windows.net/$web` に配置します（`--delete-destination=true`）。
+- All pipelines: check the Node.js version, run `npm ci`, then run `npm run audit:prod`. A failed check stops the pipeline there.
+- AWS: after the tests and the build in the build phase, syncs `dist/` to S3 with `aws s3 sync --delete` and invalidates `/*` in CloudFront. The upload is in the build phase, so nothing is deployed if the tests or the build fail.
+- Google Cloud: `gcloud storage rsync dist gs://$_GCS_BUCKET --recursive --delete-unmatched-destination-objects`.
+- Azure: `azcopy sync` to `https://<STORAGE_ACCOUNT>.blob.core.windows.net/$web` (`--delete-destination=true`).
 
-Node.js のバージョンは 3 つのパイプラインとも `.nvmrc` の `22.24.0` に固定しています。
+All three pipelines pin Node.js to `22.24.0` from `.nvmrc`.
 
-## ファイル構成
+## Files
 
-- `src/` : 画面（`index.html`、`site.css`、`app.js`）。`app.js` の `__COMMIT_SHA__` と `__NODE_VERSION__` がビルド時に置き換えられます。
-- `scripts/build.mjs` : ビルドスクリプト（`dist/` の作成、プレースホルダ置換、`version.json` の出力）
-- `test/build.test.mjs` : `node:test` によるテスト
-- `buildspec.yml`、`cloudbuild.yaml`、`azure-pipelines.yml` : 各クラウドのパイプライン定義
-- `package.json`、`package-lock.json`、`.nvmrc` : 依存関係（なし）と Node.js のバージョン
+- `index.html`, `src/`: the page (`src/main.tsx`, `src/App.tsx`, `src/build-info.ts`, `src/site.css`)
+- `plugins/version-json.ts`: the Vite plugin that writes `dist/version.json`
+- `vite.config.ts`, `tsconfig.json`: Vite and TypeScript settings
+- `__tests__/`: Vitest tests (build output, `version.json`, the page)
+- `buildspec.yml`, `cloudbuild.yaml`, `azure-pipelines.yml`: the pipelines of the three clouds
+- `AGENTS.md`, `CLAUDE.md`, `docs/`: development rules and documentation
+- `package.json`, `package-lock.json`, `.nvmrc`: dependencies (exact versions) and the Node.js version
