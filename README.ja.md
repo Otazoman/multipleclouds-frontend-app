@@ -2,9 +2,7 @@
 
 [English](README.md)
 
-複数クラウドのパイプラインで、同じ静的サイトがビルドでき、それぞれのクラウドへ配置できるかを確認するための最小サンプルです。React、Vite、TypeScript（strict）で作っています。将来は実際のアプリ（書籍管理）に置き換えます。
-
-**書籍の画面はまだありません。** 今の画面は、ビルドしたコミット（短縮・完全）と Node.js のバージョンを表示するだけです。書籍の API は、バックエンドリポジトリの [docs/books-app.md](https://github.com/Otazoman/multipleclouds-api-app/blob/dev/docs/books-app.md) を参照してください。
+静的サイトです。複数クラウドのパイプラインで同じサイトがビルドでき、それぞれのクラウドへ配置できることを確かめるために作りました。React、Vite、TypeScript（strict）で作っています。書籍管理の小さなアプリで、ログイン、本の一覧、本の作成と編集（貸し出しを含む）の画面があります。API はバックエンドリポジトリにあり、[docs/books-app.md](https://github.com/Otazoman/multipleclouds-api-app/blob/dev/docs/books-app.md) に書いています。
 
 同じコミットからは、どのクラウドでビルドしても同じ出力になるように作っています。ビルド時刻やクラウド名などの環境依存の値は入れていません。コミットは `dist/version.json` に書き出し、画面はそれを実行時に読みます。
 
@@ -14,7 +12,8 @@
 
 | ファイル | 内容 |
 |---|---|
-| [docs/getting-started.ja.md](docs/getting-started.ja.md) | 準備、ローカルでの開発（Vite とバックエンドの compose）、テスト |
+| [docs/getting-started.ja.md](docs/getting-started.ja.md) | 準備、ローカルでの開発（Vite とバックエンドの compose）、最初のログイン、テスト |
+| [docs/screens.ja.md](docs/screens.ja.md) | 画面：ログイン、本の一覧、作成と編集、メッセージ、フッター |
 | [docs/architecture.ja.md](docs/architecture.ja.md) | 構成、ビルドの出力、セキュリティの規則、API との関係 |
 | [docs/operations.ja.md](docs/operations.ja.md) | ブランチと環境、パイプラインと変数、脆弱性の検査、ロールバック |
 | [AGENTS.md](AGENTS.md) | AI 支援の開発規則（英語。正の文書） |
@@ -68,10 +67,10 @@ Node.js のバージョンは 3 つのパイプラインとも `.nvmrc` の `22.
 
 ## ファイル構成
 
-- `index.html`、`src/` : 画面（`src/main.tsx`、`src/App.tsx`、`src/build-info.ts`、`src/site.css`）
+- `index.html`、`src/` : アプリ。`src/App.tsx`（セッション、ハッシュによる画面の切り替え、フッター）、`src/screens/`（画面ごとに 1 ファイル）、`src/components/`（フッター、ダイアログ、リンク）、`src/api/`（`fetch` の通信、答えの確認、ログインと本の呼び出し）、`src/lib/`（日付、検索、入力の確認、読んだ本の記憶、ルート、冪等キー）、`src/build-info.ts`（`version.json`）、`src/site.css`
 - `plugins/version-json.ts` : `dist/version.json` を書き出す Vite のプラグイン
 - `vite.config.ts`、`tsconfig.json` : Vite と TypeScript の設定
-- `__tests__/` : Vitest によるテスト（ビルドの出力、`version.json`、画面）
+- `__tests__/` : Vitest によるテスト（ビルドの出力、`version.json`、アプリ、`__tests__/support/` の偽の API を使う画面のテスト）
 - `buildspec.yml`、`cloudbuild.yaml`、`azure-pipelines.yml` : 各クラウドのパイプライン定義
 - `AGENTS.md`、`CLAUDE.md`、`docs/` : 開発規則と文書
 - `package.json`、`package-lock.json`、`.nvmrc` : 依存関係（固定版）と Node.js のバージョン

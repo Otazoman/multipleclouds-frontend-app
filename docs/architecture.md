@@ -12,16 +12,16 @@
 ```
 
 - The site is a single-page React app built by Vite. The build output is a
-  folder of static files (`dist/`).
+  folder of static files (`dist/`). The screens (login, book list, create and
+  edit) are described in [screens.md](screens.md).
 - The pipelines of the three clouds build the same commit and upload `dist/`
   to the cloud's static hosting.
 - The page calls the API only through `/api` on its own origin. The entry
   point that forwards `/api` is part of the infrastructure
   (`cdktn_multicloud_webinfra`); this repository does not configure it.
-- **The book screens do not exist yet.** The page shows the build information
-  only. The planned screens and the API they use are described in
+- The API the screens use is described in
   [docs/books-app.md](https://github.com/Otazoman/multipleclouds-api-app/blob/dev/docs/books-app.md)
-  of the backend repository.
+  of the backend repository. This document does not repeat it.
 
 ## Pages and files
 
@@ -29,7 +29,17 @@
 | --- | --- |
 | `index.html` | The page shell: the mount point `#root` and the `<noscript>` text |
 | `src/main.tsx` | Starts React in `StrictMode` and imports the CSS |
-| `src/App.tsx` | The page. Shows the commit (short and full) and the Node.js version, or a short message when `version.json` cannot be loaded |
+| `src/App.tsx` | The app shell: the session (`/api/auth/me`), hash routing, the header, the notices, and the screen that is shown. The screens stay mounted (hidden) when the session ends |
+| `src/app-context.ts` | The values the screens share: the user, the memory of books, the list cache, and the functions to navigate, to show a notice, and to end the session |
+| `src/screens/LoginScreen.tsx` | Login and the messages of failed logins |
+| `src/screens/BookListScreen.tsx` | Search, filter, paging, delete |
+| `src/screens/BookFormScreen.tsx` | Create and edit, lending, return, extension, saving with idempotency keys |
+| `src/components/Footer.tsx` | Commit, Node.js, cloud and API version (shows 不明 when a value cannot be read) |
+| `src/components/ConfirmDialog.tsx`, `src/components/Link.tsx` | Native `<dialog>` for confirmations; in-app links that ask before leaving unsaved changes |
+| `src/api/client.ts` | `fetch` calls, the error shape (`ApiError`), the GraphQL call |
+| `src/api/shapes.ts` | Checks the shape of every answer before it is used |
+| `src/api/auth.ts`, `src/api/books.ts` | The auth calls, `/api/healthz`, and the book operations (GraphQL documents) |
+| `src/lib/` | Dates (real dates, the local today, overdue), search (`ilike` escaping, the `where` argument), validation, the book memory (newest version), routes, idempotency keys, the list cache |
 | `src/build-info.ts` | Reads `version.json` with `fetch` (`cache: 'no-store'`) and checks its shape |
 | `src/site.css` | Styles, light and dark colors (`prefers-color-scheme`) |
 | `plugins/version-json.ts` | Vite plugin. Build: writes `version.json`. Dev: serves it |
@@ -84,11 +94,7 @@ repository), and the tests do not check it.
 | --- | --- |
 | Calls | `fetch` to `/api/...`. No GraphQL client (the API is GraphQL over `POST /api/graphql`, see the backend's `docs/books-app.md`) |
 | Login | Session cookie set by the API (`__Host-session`, `HttpOnly`, `Secure`). The page does not read it |
-| Routing | Planned: the URL hash (`#/books`), no router library. The static hosts are assumed not to fall back to `index.html`, so the path stays `/` (an assumption; check it on each host) |
-| Versions | The page shows the version of this build. The API version is shown by the API (`/api/healthz`), when the screens exist |
-
-## Planned screens (not built yet)
-
-The planned screens are a login, a list of books, and a form to create and
-edit books. They are not part of this repository yet. When they are added,
-this document and `docs/getting-started.md` are updated with them.
+| Routing | The URL hash (`#/books`, `#/books/new`, `#/books/<id>`), no router library. Unknown hashes show the list. The static hosts are assumed not to fall back to `index.html`, so the path stays `/` (an assumption; check it on each host) |
+| Storage | Nothing in `localStorage` or `sessionStorage`. The books and the session are kept in memory only |
+| Versions | The footer shows the version of this build and, from `/api/healthz`, the cloud and the API version |
+| Errors | Each error code of the API has one defined screen action (see [screens.md](screens.md)) |

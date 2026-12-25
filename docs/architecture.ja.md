@@ -11,10 +11,10 @@
     └── /api/* ──（インフラリポジトリが設定する入口）── 同じクラウドのバックエンド API
 ```
 
-- サイトは Vite でビルドした 1 ページの React アプリです。ビルドの出力は静的ファイルの集まり（`dist/`）です。
+- サイトは Vite でビルドした 1 ページの React アプリです。ビルドの出力は静的ファイルの集まり（`dist/`）です。画面（ログイン、本の一覧、作成と編集）は [screens.ja.md](screens.ja.md) に書いています。
 - 3 つのクラウドのパイプラインが同じコミットをビルドし、`dist/` をそれぞれの静的配信へアップロードします。
 - 画面が API を呼ぶのは、同じオリジンの `/api` だけです。`/api` を転送する入口は、インフラリポジトリ（`cdktn_multicloud_webinfra`）の役割です。このリポジトリでは設定しません。
-- **書籍の画面はまだありません。** 今の画面はビルドの情報だけを表示します。予定の画面と使う API は、バックエンドリポジトリの [docs/books-app.md](https://github.com/Otazoman/multipleclouds-api-app/blob/dev/docs/books-app.md) に書いています。
+- 画面が使う API は、バックエンドリポジトリの [docs/books-app.md](https://github.com/Otazoman/multipleclouds-api-app/blob/dev/docs/books-app.md) に書いています。この文書では繰り返しません。
 
 ## 画面とファイル
 
@@ -22,7 +22,17 @@
 | --- | --- |
 | `index.html` | ページの殻。差し込み先の `#root` と `<noscript>` の文 |
 | `src/main.tsx` | React を `StrictMode` で起動し、CSS を読み込む |
-| `src/App.tsx` | 画面。コミット（短縮・完全）と Node.js のバージョンを表示する。`version.json` を読めないときは短い文を表示する |
+| `src/App.tsx` | アプリの殻。セッション（`/api/auth/me`）、ハッシュによる画面の切り替え、見出し、通知、表示する画面を扱う。セッションが切れても画面は隠して残す |
+| `src/app-context.ts` | 画面どうしで共有する値。利用者、読んだ本の記憶、一覧の保存、画面の移動、通知、セッションの終了 |
+| `src/screens/LoginScreen.tsx` | ログインと、失敗したときのメッセージ |
+| `src/screens/BookListScreen.tsx` | 検索、絞り込み、ページ送り、削除 |
+| `src/screens/BookFormScreen.tsx` | 作成と編集、貸し出し、返却、延長、冪等キーを使う保存 |
+| `src/components/Footer.tsx` | コミット、Node.js、クラウドと API のバージョン（読めない値は「不明」） |
+| `src/components/ConfirmDialog.tsx`、`src/components/Link.tsx` | 確認のためのネイティブ `<dialog>`。保存していない変更があるときに先に確かめる、アプリ内のリンク |
+| `src/api/client.ts` | `fetch` による呼び出し、エラーの形（`ApiError`）、GraphQL の呼び出し |
+| `src/api/shapes.ts` | 使う前に、すべての答えの形を確かめる |
+| `src/api/auth.ts`、`src/api/books.ts` | 認証の呼び出し、`/api/healthz`、本の操作（GraphQL の文） |
+| `src/lib/` | 日付（実在する日付、今日、延滞）、検索（`ilike` のエスケープ、`where` の引数）、入力の確認、本の記憶（最新の版）、ルート、冪等キー、一覧の保存 |
 | `src/build-info.ts` | `fetch`（`cache: 'no-store'`）で `version.json` を読み、形を確かめる |
 | `src/site.css` | スタイル。明るい色と暗い色（`prefers-color-scheme`） |
 | `plugins/version-json.ts` | Vite のプラグイン。ビルドでは `version.json` を書き、開発サーバーでは同じ内容を返す |
@@ -68,9 +78,7 @@ default-src 'self'; script-src 'self'; style-src 'self'; frame-ancestors 'none';
 | --- | --- |
 | 呼び出し | `/api/...` への `fetch`。GraphQL のクライアントライブラリは使わない（API は `POST /api/graphql` の GraphQL。バックエンドの `docs/books-app.md` を参照） |
 | ログイン | API が設定するセッションの Cookie（`__Host-session`、`HttpOnly`、`Secure`）。画面は読まない |
-| 画面の切り替え | 予定: URL のハッシュ（`#/books`）。ルーターのライブラリは使わない。静的配信は `index.html` へ戻さないものと仮定しているので、パスは `/` のまま（仮定。配信先で確かめます） |
-| バージョン | 画面は、このビルドのバージョンを表示する。API のバージョンは、画面ができたときに API（`/api/healthz`）から表示する |
-
-## 予定の画面（まだ作っていません）
-
-予定の画面は、ログイン、本の一覧、本の作成と編集の画面です。今はこのリポジトリに含まれていません。追加するときは、この文書と `docs/getting-started.ja.md` も更新します。
+| 画面の切り替え | URL のハッシュ（`#/books`、`#/books/new`、`#/books/<id>`）。ルーターのライブラリは使わない。知らないハッシュは一覧を表示する。静的配信は `index.html` へ戻さないものと仮定しているので、パスは `/` のまま（仮定。配信先で確かめます） |
+| 保存 | `localStorage` と `sessionStorage` は使わない。本とセッションはメモリにだけ保つ |
+| バージョン | フッターは、このビルドのバージョンと、`/api/healthz` からクラウドと API のバージョンを表示する |
+| エラー | API のエラーコードごとに、画面の動作を 1 つ決めている（[screens.ja.md](screens.ja.md) を参照） |
