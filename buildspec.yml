@@ -3,6 +3,7 @@ version: 0.2
 # CodeBuild pipeline (AWS).
 # Project environment variables required: S3_BUCKET, CLOUDFRONT_DISTRIBUTION_ID.
 # CODEBUILD_RESOLVED_SOURCE_VERSION is set by CodeBuild to the commit being built.
+# Optional project environment variable: AUDIT_LEVEL (default high; see docs/operations.md).
 #
 # Exact Node.js version: runtime-versions only pins the major version (22), so the
 # exact version from .nvmrc is installed with `n`. This relies on `n` being available
@@ -30,6 +31,7 @@ phases:
           exit 1
         fi
       - npm ci
+      - npm run audit:prod
   build:
     commands:
       - |

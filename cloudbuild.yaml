@@ -1,6 +1,7 @@
 # Google Cloud Build pipeline (Google Cloud).
 # Trigger substitution required: _GCS_BUCKET (the bucket name is set on the trigger, not here).
 # COMMIT_SHA is a Cloud Build built-in; it is empty for builds not started from a repository.
+# Optional trigger substitution: _AUDIT_LEVEL (default high, set below; see docs/operations.md).
 #
 # Shell variables inside args must be written as $$NAME (Cloud Build treats a bare $NAME
 # as a substitution), so the scripts below use $$ for every shell variable.
@@ -37,6 +38,13 @@ steps:
     entrypoint: npm
     args: ['ci']
 
+  - id: audit
+    name: node:22.24.0
+    entrypoint: npm
+    args: ['run', 'audit:prod']
+    env:
+      - AUDIT_LEVEL=$_AUDIT_LEVEL
+
   - id: test
     name: node:22.24.0
     entrypoint: npm
@@ -59,6 +67,9 @@ steps:
       - gs://$_GCS_BUCKET
       - --recursive
       - --delete-unmatched-destination-objects
+
+substitutions:
+  _AUDIT_LEVEL: high
 
 options:
   logging: CLOUD_LOGGING_ONLY
