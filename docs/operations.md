@@ -34,12 +34,30 @@ Every pipeline does the same steps:
 3. `npm run audit:prod` (the vulnerability check, below).
 4. `npm test`.
 5. `npm run build`, with the commit of the build as `COMMIT_SHA`.
-6. Upload `dist/` (the last step): AWS `aws s3 sync --delete` and a CloudFront
-   invalidation of `/*`; Google Cloud `gcloud storage rsync --delete-unmatched-destination-objects`;
-   Azure `azcopy sync --delete-destination=true`.
+6. Upload `dist/` (the last step): the assets first, then the other files, then
+   the deletion of files that are not in `dist/`. AWS also invalidates `/*` in
+   CloudFront. The exact commands are in the pipeline files and in the
+   [README](../README.md#pipeline-files-and-the-variables-they-read).
 
 The upload deletes files that are not in `dist/`. A failed step stops the
 pipeline before the upload.
+
+## Caching
+
+The upload sets `Cache-Control` on every object it writes:
+
+- `assets/*` (the file names contain a hash of the content, so a changed file
+  gets a new name): `public, max-age=31536000, immutable`.
+- All other files, such as `index.html` and `version.json`: `no-cache`. The
+  browser checks the server before it uses its copy.
+
+The order keeps `index.html` consistent: the assets are uploaded first, so the
+page never refers to an asset that is not there yet. The deletion runs last.
+
+Every deploy writes all files again, including unchanged ones, so an object that
+was uploaded before this setting was added also gets the header. The upload
+commands are chosen for this: a sync or rsync step can skip an unchanged file
+and leave its old header, so those tools run only for the deletion.
 
 ## Vulnerability check
 

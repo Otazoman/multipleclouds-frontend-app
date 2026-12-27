@@ -30,9 +30,20 @@
 3. `npm run audit:prod`（脆弱性の検査。下で説明します）。
 4. `npm test`。
 5. `npm run build`。ビルドするコミットを `COMMIT_SHA` として渡します。
-6. `dist/` をアップロードします（最後の段階）。AWS は `aws s3 sync --delete` と、CloudFront の `/*` の無効化。Google Cloud は `gcloud storage rsync --delete-unmatched-destination-objects`。Azure は `azcopy sync --delete-destination=true`。
+6. `dist/` をアップロードします（最後の段階）。最初に assets、次にそのほかのファイル、最後に `dist/` にないファイルの削除を行います。AWS はあわせて CloudFront の `/*` を無効化します。実際のコマンドはパイプラインのファイルと [README](../README.ja.md#パイプラインファイルと受け取る変数) にあります。
 
 アップロードは、`dist/` にないファイルを削除します。途中の段階が失敗すると、アップロードの前にパイプラインが止まります。
+
+## キャッシュ
+
+アップロードするすべてのオブジェクトに `Cache-Control` を設定します。
+
+- `assets/*`（ファイル名に内容のハッシュが入ります。内容が変わると名前も変わります）: `public, max-age=31536000, immutable`。
+- そのほかのファイル（`index.html`、`version.json` など）: `no-cache`。ブラウザは使う前にサーバーを確認します。
+
+`index.html` が存在しないファイルを指さないよう、assets を先にアップロードします。削除は最後です。
+
+デプロイのたびにすべてのファイルを書き直すので、この設定を入れる前にアップロードされたオブジェクトにも、ヘッダーが付きます。内容が変わらないファイルを飛ばして古いヘッダーを残す同期コマンドは、削除の段階でだけ使います。
 
 ## 脆弱性の検査
 

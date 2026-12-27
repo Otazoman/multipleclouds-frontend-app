@@ -59,9 +59,11 @@ npm run dev
 各パイプラインは、必要な変数がない場合に分かりやすいエラーメッセージを出して最初の段階で止まります。
 
 - すべてのパイプライン: Node.js のバージョンを確認して `npm ci` を実行し、続けて `npm run audit:prod` で脆弱性を検査します。検査に失敗すると、そこで止まります。
-- AWS: build フェーズでテスト・ビルドのあと `dist/` を `aws s3 sync --delete` で S3 に同期し、CloudFront の `/*` を無効化します。アップロードは build フェーズ内にあるため、テストかビルドが失敗した場合は配置されません。
-- Google Cloud: `gcloud storage rsync dist gs://$_GCS_BUCKET --recursive --delete-unmatched-destination-objects` で配置します。
-- Azure: `azcopy sync` で `https://<STORAGE_ACCOUNT>.blob.core.windows.net/$web` に配置します（`--delete-destination=true`）。
+- AWS: build フェーズでテスト・ビルドのあと、`dist/assets` とそのほかのファイルを `aws s3 cp` で S3 にコピーし、`dist/` にないオブジェクトを `aws s3 sync --delete --size-only` で削除して、CloudFront の `/*` を無効化します。アップロードは build フェーズ内にあるため、テストかビルドが失敗した場合は配置されません。
+- Google Cloud: `dist/assets` を `gcloud storage cp` で、そのほかのファイルを `gcloud storage cp` で配置したあと、`dist/` にないオブジェクトを `gcloud storage rsync --delete-unmatched-destination-objects --checksums-only` で削除します。
+- Azure: `dist/assets`、そのほかのファイルの順に `azcopy copy` で `https://<STORAGE_ACCOUNT>.blob.core.windows.net/$web` に配置したあと、`azcopy sync --delete-destination=true --compare-hash=MD5` で `dist/` にない blob を削除します。
+
+どのアップロードも `Cache-Control` を設定します。詳しくは [運用の文書のキャッシュ](docs/operations.ja.md#キャッシュ) を見てください。
 
 Node.js のバージョンは 3 つのパイプラインとも `.nvmrc` の `22.24.0` に固定しています。
 
