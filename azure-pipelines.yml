@@ -60,4 +60,10 @@ steps:
         fi
         # '$web' is a literal container name (static website container), so it stays in single quotes.
         DEST="https://${STORAGE_ACCOUNT}.blob.core.windows.net/"'$web'
-        azcopy sync 'dist' "$DEST" --recursive=true --delete-destination=true
+        # Upload order: assets first, then the other files (index.html must not point to assets that are not there yet),
+        # then delete. `copy` always uploads and overwrites, so existing blobs also get the Cache-Control header.
+        # --put-md5 stores the MD5 that the sync below compares.
+        azcopy copy 'dist/assets' "$DEST/" --recursive=true --overwrite=true --put-md5 --cache-control 'public, max-age=31536000, immutable'
+        azcopy copy 'dist/*' "$DEST/" --overwrite=true --put-md5 --cache-control 'no-cache'
+        # Deletes blobs that are not in dist. --compare-hash=MD5 compares content, not last-modified time, so sync does not re-upload files.
+        azcopy sync 'dist' "$DEST" --recursive=true --delete-destination=true --compare-hash=MD5

@@ -66,9 +66,11 @@ The triggers are set in the infrastructure repository (cdktn_multicloud_webinfra
 Each pipeline stops at the first step when a required variable is missing, with a clear message.
 
 - All pipelines: check the Node.js version, run `npm ci`, then run `npm run audit:prod`. A failed check stops the pipeline there.
-- AWS: after the tests and the build in the build phase, syncs `dist/` to S3 with `aws s3 sync --delete` and invalidates `/*` in CloudFront. The upload is in the build phase, so nothing is deployed if the tests or the build fail.
-- Google Cloud: `gcloud storage rsync dist gs://$_GCS_BUCKET --recursive --delete-unmatched-destination-objects`.
-- Azure: `azcopy sync` to `https://<STORAGE_ACCOUNT>.blob.core.windows.net/$web` (`--delete-destination=true`).
+- AWS: after the tests and the build in the build phase, copies `dist/assets` and then the other files of `dist/` to S3 with `aws s3 cp`, deletes the objects that are not in `dist/` with `aws s3 sync --delete --size-only`, and invalidates `/*` in CloudFront. The upload is in the build phase, so nothing is deployed if the tests or the build fail.
+- Google Cloud: copies `dist/assets` with `gcloud storage cp`, then the other files of `dist/` with `gcloud storage cp`, then deletes the objects that are not in `dist/` with `gcloud storage rsync --delete-unmatched-destination-objects --checksums-only`.
+- Azure: `azcopy copy` for `dist/assets`, then for the other files, both to `https://<STORAGE_ACCOUNT>.blob.core.windows.net/$web`, then `azcopy sync --delete-destination=true --compare-hash=MD5` to delete the blobs that are not in `dist/`.
+
+Each upload sets `Cache-Control`; see [Caching in the operations guide](docs/operations.md#caching).
 
 All three pipelines pin Node.js to `22.24.0` from `.nvmrc`.
 
