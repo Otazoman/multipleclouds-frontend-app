@@ -26,6 +26,7 @@ follow the light or dark setting of the browser.
 
 | Answer | Message |
 | --- | --- |
+| Email or password empty | メールアドレスとパスワードを入力してください。 |
 | Wrong email or password, or a disabled account | メールアドレスかパスワードが正しくありません。 |
 | Locked (too many failures) | ログインの失敗が続いたため、一時的に止めています。約 N 分待ってから、もう一度お試しください。 |
 | Other failures | ログインできませんでした。時間をおいて、もう一度お試しください。 |
@@ -71,7 +72,7 @@ reads the list again, to see changes by other users or after a failure.
 
 - **Fields:** 書名 (required, 200 characters), 著者 (200), ISBN (20), メモ (1000),
   借り手 (100), 返却日 (a date). The length is counted in characters. Spaces at
-  the start and the end are removed. An empty optional field is saved as empty.
+  the start and the end are removed. An empty optional field is saved with no value.
 - **Lending:** 借り手 and 返却日 go together. Filling only one of them is
   refused in the form, and nothing is sent. The message is shown next to the
   empty field.
@@ -118,6 +119,9 @@ disappear after a few seconds.
 | --- | --- |
 | Title missing | 書名を入力してください。 |
 | Only one of 借り手 and 返却日 | 借り手と返却日は両方入力するか、両方空にしてください。 |
+| Any field invalid when saving | 入力内容を確認してください。 |
+| Lend without both 借り手 and 返却日 | 借り手と返却日を入力してから、貸し出してください。 |
+| Extend without both 借り手 and 返却日 | 借り手と返却日を入力してから、延長してください。 |
 | Saved | 保存しました。 |
 | Lent, returned, extended | 貸し出しました。 / 返却しました。 / 延長しました。 |
 | Created | 「（書名）」を登録しました。 |
@@ -126,6 +130,14 @@ disappear after a few seconds.
 | Opened book not found | この本は見つかりませんでした。削除された可能性があります。 |
 | Changed by another user | 他の人が本を更新しました。最新の内容を読み込みました。入力した内容は残しています。内容を確認して、もう一度操作してください。 |
 | Changed by another user, latest version not readable yet | 他の人が本を更新しましたが、最新の内容をまだ読み込めません。入力した内容は残しています。少し待ってから、もう一度操作してください。 |
+| Book list cannot be read | 一覧を読み込めませんでした。時間をおいて、もう一度お試しください。 |
+| No book matches the search | 該当する本はありません。 |
+| Book cannot be read when opened | 本を読み込めませんでした。一覧に戻って、もう一度開いてください。 |
+| Delete: book already deleted | この本は削除されています。一覧を更新しました。 |
+| Delete: changed by another user | 「（書名）」は他の人が更新しました。最新の内容に更新しました。内容を確認してから、もう一度削除してください。 |
+| Delete: changed by another user, latest version not readable yet | 「（書名）」は他の人が更新しましたが、最新の内容をまだ読み込めません。少し待ってから、もう一度削除してください。 |
+| Delete: result unknown | 「（書名）」が削除されたかどうかを確認できません。「再読み込み」で確かめてください。 |
+| Delete: other failures | 「（書名）」を削除できませんでした。時間をおいて、もう一度お試しください。 |
 | Logout failed | ログアウトできませんでした。時間をおいて、もう一度お試しください。 |
 | The primary cannot save | 一時的に保存できません。何も保存されていないので、同じ内容をもう一度送れます。 |
 | Result unknown | 保存されたかどうかを確認できません。一覧で確かめてから、もう一度送ってください。 |

@@ -8,12 +8,12 @@
  ブラウザ ── https://<サイト>/ ── 各クラウドの CDN・静的配信
     │                          （AWS S3 + CloudFront、Google Cloud Storage、Azure Blob の $web）
     │
-    └── /api/* ──（インフラリポジトリが設定する入口）── 同じクラウドのバックエンド API
+    └── /api/* ──（インフラのリポジトリが設定する入口）── 同じクラウドのバックエンド API
 ```
 
 - サイトは Vite でビルドした 1 ページの React アプリです。ビルドの出力は静的ファイルの集まり（`dist/`）です。画面（ログイン、本の一覧、作成と編集）は [screens.ja.md](screens.ja.md) に書いています。
 - 3 つのクラウドのパイプラインが同じコミットをビルドし、`dist/` をそれぞれの静的配信へアップロードします。
-- 画面が API を呼ぶのは、同じオリジンの `/api` だけです。`/api` を転送する入口は、インフラリポジトリ（`cdktn_multicloud_webinfra`）の役割です。このリポジトリでは設定しません。
+- 画面が API を呼ぶのは、同じオリジンの `/api` だけです。`/api` を転送する入口は、インフラのリポジトリ（`cdktn_multicloud_webinfra`）の役割です。このリポジトリでは設定しません。
 - 画面が使う API は、バックエンドリポジトリの [docs/books-app.md](https://github.com/Otazoman/multipleclouds-api-app/blob/dev/docs/books-app.md) に書いています。この文書では繰り返しません。
 
 ## 画面とファイル
@@ -27,7 +27,7 @@
 | `src/screens/LoginScreen.tsx` | ログインと、失敗したときのメッセージ |
 | `src/screens/BookListScreen.tsx` | 検索、絞り込み、ページ送り、削除 |
 | `src/screens/BookFormScreen.tsx` | 作成と編集、貸し出し、返却、延長、冪等キーを使う保存 |
-| `src/components/Footer.tsx` | コミット、Node.js、クラウドと API のバージョン（読めない値は「不明」） |
+| `src/components/Footer.tsx` | コミット、Node.js、クラウドと API のバージョン（読み込み中は「確認中」、読めない値は「不明」） |
 | `src/components/ConfirmDialog.tsx`、`src/components/Link.tsx` | 確認のためのネイティブ `<dialog>`。保存していない変更があるときに先に確かめる、アプリ内のリンク |
 | `src/api/client.ts` | `fetch` による呼び出し、エラーの形（`ApiError`）、GraphQL の呼び出し |
 | `src/api/shapes.ts` | 使う前に、すべての答えの形を確かめる |
@@ -49,7 +49,7 @@
 | `dist/assets/index-<ハッシュ>.css` | スタイル |
 | `dist/version.json` | `{"commit": "<完全な SHA>", "node": "v22.24.0"}`。インデント 2 つと末尾の改行 |
 
-- コミットは環境変数 `COMMIT_SHA` から取ります。設定されていなければ `git rev-parse HEAD` の結果を使います。値は完全な小文字の 16 進の SHA でなければならず、そうでなければビルドは失敗します。
+- コミットは環境変数 `COMMIT_SHA` から取ります。設定されていなければ `git rev-parse HEAD` の結果を使います。値は完全な小文字の 16 進の SHA（40 文字または 64 文字）でなければならず、そうでなければビルドは失敗します。
 - コミットは JavaScript にも CSS にも入りません。画面は実行時に `version.json` から読みます。そのため、新しいコミットで変わるのは `version.json` と、コードが変わったときのハッシュ付きのファイルだけです。
 - 出力にはビルド時刻もクラウド名もソースマップも入りません。同じコミットからは、バイト単位で同じ出力になります。
 
@@ -70,7 +70,7 @@ default-src 'self'; script-src 'self'; style-src 'self'; frame-ancestors 'none';
 
 コードでは `dangerouslySetInnerHTML` を使いません。外から来た文字列は、文字として表示します。`VITE_` の変数はバンドルに出るので、公開してよい値だけを入れます。
 
-`__tests__/build.test.ts` のテストは、これらの規則をビルドの出力で確かめます。ヘッダー自体は、サイトを配信する場所（インフラリポジトリ）で設定します。テストはヘッダーを確かめません。
+`__tests__/build.test.ts` のテストは、これらの規則をビルドの出力で確かめます。ヘッダー自体は、サイトを配信する場所（インフラのリポジトリ）で設定します。テストはヘッダーを確かめません。
 
 ## バックエンドとの関係
 
@@ -81,4 +81,5 @@ default-src 'self'; script-src 'self'; style-src 'self'; frame-ancestors 'none';
 | 画面の切り替え | URL のハッシュ（`#/books`、`#/books/new`、`#/books/<id>`）。ルーターのライブラリは使わない。知らないハッシュは一覧を表示する。静的配信は `index.html` へ戻さないものと仮定しているので、パスは `/` のまま（仮定。配信先で確かめます） |
 | 保存 | `localStorage` と `sessionStorage` は使わない。本とセッションはメモリにだけ保つ |
 | バージョン | フッターは、このビルドのバージョンと、`/api/healthz` からクラウドと API のバージョンを表示する |
-| エラー | API のエラーコードごとに、画面の動作を 1 つ決めている（[screens.ja.md](screens.ja.md) を参照） |
+| GraphQL のフィールドの順序 | 選択の中で `id` を先頭のフィールドにしてはいけません。`src/api/books.ts` の `BOOK_FIELDS` は `title` から始まります。Azure の WAF は、`{ id <word>` で始まる本文を 403 で止めます。そうなると、本を扱うすべての画面が失敗します |
+| エラー | 画面が扱うエラーコードごとに、画面の動作を 1 つ決めている（[screens.ja.md](screens.ja.md) を参照）。そのほかのコードは一般的なメッセージを表示する |
