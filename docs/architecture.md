@@ -34,7 +34,7 @@
 | `src/screens/LoginScreen.tsx` | Login and the messages of failed logins |
 | `src/screens/BookListScreen.tsx` | Search, filter, paging, delete |
 | `src/screens/BookFormScreen.tsx` | Create and edit, lending, return, extension, saving with idempotency keys |
-| `src/components/Footer.tsx` | Commit, Node.js, cloud and API version (shows 不明 when a value cannot be read) |
+| `src/components/Footer.tsx` | Commit, Node.js, cloud and API version (shows 確認中 while loading, 不明 when a value cannot be read) |
 | `src/components/ConfirmDialog.tsx`, `src/components/Link.tsx` | Native `<dialog>` for confirmations; in-app links that ask before leaving unsaved changes |
 | `src/api/client.ts` | `fetch` calls, the error shape (`ApiError`), the GraphQL call |
 | `src/api/shapes.ts` | Checks the shape of every answer before it is used |
@@ -58,7 +58,7 @@
 
 - The commit comes from the environment variable `COMMIT_SHA`. If it is not
   set, the build uses `git rev-parse HEAD`. The value must be a full, lowercase
-  hexadecimal SHA, or the build fails.
+  hexadecimal SHA (40 or 64 characters), or the build fails.
 - The commit is not in the JavaScript or the CSS. The page reads it from
   `version.json` at run time. A new commit therefore changes only
   `version.json` and, when the code changes, the hashed files.
@@ -97,4 +97,5 @@ repository), and the tests do not check it.
 | Routing | The URL hash (`#/books`, `#/books/new`, `#/books/<id>`), no router library. Unknown hashes show the list. The static hosts are assumed not to fall back to `index.html`, so the path stays `/` (an assumption; check it on each host) |
 | Storage | Nothing in `localStorage` or `sessionStorage`. The books and the session are kept in memory only |
 | Versions | The footer shows the version of this build and, from `/api/healthz`, the cloud and the API version |
-| Errors | Each error code of the API has one defined screen action (see [screens.md](screens.md)) |
+| GraphQL field order | In a selection, `id` must not be the first field. `BOOK_FIELDS` in `src/api/books.ts` starts with `title`. The Azure WAF blocks a body that starts a selection with `{ id <word>` (answered with a 403), which breaks every book screen |
+| Errors | Each error code the screens handle has one defined action (see [screens.md](screens.md)). Other codes show a general message |
