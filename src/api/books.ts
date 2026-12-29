@@ -5,7 +5,11 @@ import { buildWhere, type ListQuery } from '../lib/search';
 /** Page size shown. One more row is asked for, so a full extra row means "more". */
 export const PAGE_SIZE = 20;
 
-const BOOK_FIELDS = `id title author isbn note borrowerName dueOn ownerCloud version createdAt updatedAt`;
+/**
+ * Do not put `id` first: the Azure WAF (managed rules) blocks a body with `{ id <word>`
+ * with 403, and every book screen then fails when the public name leads to Azure.
+ */
+const BOOK_FIELDS = `title id author isbn note borrowerName dueOn ownerCloud version createdAt updatedAt`;
 
 const LIST_QUERY = `query Books($where: BookWhere, $limit: Int!, $offset: Int!) {
   books(where: $where, orderBy: [{field: title, direction: ASC}], limit: $limit, offset: $offset) { ${BOOK_FIELDS} }
